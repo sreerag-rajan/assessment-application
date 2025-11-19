@@ -1,0 +1,47 @@
+---
+description: Structured logging, metrics, and tracing guidance (OpenTelemetry-first)
+alwaysApply: false
+---
+
+# Logging and Telemetry Rule
+
+Use consistent structured logging, tracing, and metrics to enable observability and debugging.
+
+## Scope and references
+- Architecture: `@architecture/logging-telemetry.md`, `@architecture/context-propagation.md`
+- Events: `@architecture/events-and-messaging.md`
+
+## Logging
+- Output logs in newline-delimited JSON to stdout. No plain text logs.
+- Required fields: `level`, `message`, `timestamp`, `service`, `env`, `request_id`, `trace_id`, `span_id`, `tenant_id?`, `user_id?`, and relevant domain ids (e.g., `attempt_id`).
+- Levels: `ERROR` for failures that impact the request; `WARN` for recoverable anomalies; `INFO` for lifecycle and noteworthy domain events; `DEBUG` only for local/dev.
+- Redact sensitive values; never log tokens, secrets, passwords, or raw PII.
+- Include stable identifiers instead of large payloads. If payloads are needed, bound size and avoid duplication.
+
+## Tracing
+- Initialize OpenTelemetry SDK; export to the OTel Collector.
+- Create a root span per request; propagate `traceparent` to all downstream calls (DB, HTTP, messaging).
+- Add attributes: `http.method`, `http.route`, `http.status_code`, `db.system=postgresql`, `messaging.system=rabbitmq`, `tenant.id`, `user.id`, and domain identifiers.
+- Record errors on spans with error types and messages.
+
+## Metrics
+- Emit RED/USE style metrics: request rate, errors, durations; DB query latencies; message publish/consume metrics; DLQ depth; cache hit rate.
+- Prefer low-cardinality labels. Include `service`, `env`, and coarse-grained labels (e.g., route template).
+- Define SLOs and alerts (p95 latency, error rate, availability).
+
+## Correlation and context
+- Always include `request_id` for inbound HTTP and propagate `trace_id`/`span_id` across threads/tasks.
+- For jobs/consumers, generate a new `request_id` per message and continue trace if context is provided.
+- Ensure `tenant_id` and `user_id` (if available) are set on the logging context.
+
+## Error handling
+- Do not swallow errors. Return typed errors mapped to the standardized error response: `{ message, errorcode, error? }`.
+- Log once at the boundary with context, not multiple times internally.
+
+## Environments
+- Dev: pretty console optional, but JSON must remain the canonical output.
+- Prod: JSON only; sampling permitted for DEBUG traces/logs, never for ERRORs.
+
+## Do/Don't
+- Do: Use consistent keys and keep logs compact, structured, and actionable.
+- Don’t: Log large request/response bodies or secrets.

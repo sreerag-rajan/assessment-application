@@ -1,0 +1,28 @@
+---
+description: Propagate correlation, tenant, and user context across boundaries
+alwaysApply: false
+---
+
+# Context Propagation Rule
+
+## What to propagate
+- `traceparent` (`trace_id`, `span_id`, `trace_flags`)
+- `request_id` (stable across the request)
+- `tenant_id` (if multi-tenant)
+- `user_id` (if authenticated)
+- Domain identifiers when relevant (e.g., `attempt_id`)
+
+## Where to propagate
+- Inbound HTTP: extract headers into context.
+- Outbound HTTP: inject headers from context.
+- Messaging: include correlation fields in message headers and payload metadata.
+- DB spans: add attributes for `tenant_id`, `user_id`, and domain ids.
+
+## Requirements
+- Never log or emit secrets. Use stable identifiers.
+- Preserve context in async tasks and across thread boundaries.
+- For background jobs, start a new `request_id`, continue trace if available.
+
+## References
+- `@architecture/context-propagation.md`, `@architecture/logging-telemetry.md`
+

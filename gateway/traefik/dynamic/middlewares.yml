@@ -1,0 +1,39 @@
+# Traefik Dynamic Configuration - Middlewares
+# Middlewares can be referenced by routers via labels or in dynamic config
+
+http:
+  middlewares:
+    # Compression middleware
+    compress:
+      compress: {}
+
+    # Security headers middleware
+    security-headers:
+      headers:
+        browserXssFilter: true
+        contentTypeNosniff: true
+        forceSTSHeader: true
+        stsIncludeSubdomains: true
+        stsPreload: true
+        stsSeconds: 31536000
+        frameDeny: true
+
+    # Rate limiting middleware (example - adjust as needed)
+    ratelimit:
+      rateLimit:
+        average: 100
+        burst: 50
+        period: 1s
+
+    # Strip prefix middleware for permission service
+    permission-stripprefix:
+      stripPrefix:
+        prefixes:
+          - "/api/v1/permission"
+
+    # Strip prefix middleware for assessment service
+    assessment-stripprefix:
+      stripPrefix:
+        prefixes:
+          - "/api/v1/assessment"
+

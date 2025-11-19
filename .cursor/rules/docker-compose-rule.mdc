@@ -1,0 +1,28 @@
+---
+description: Standards for docker-compose and local dev environment
+alwaysApply: false
+---
+
+# Docker and Compose Rule
+
+## Services
+- Define Postgres, RabbitMQ, OTel Collector, Loki stack (Promtail+Loki), Grafana, Keycloak, and Traefik in compose for local dev.
+- Use healthchecks and explicit depends_on where startup ordering matters.
+- Expose stable ports documented in README; avoid collisions with common host ports.
+
+## Configuration
+- Externalize secrets via `.env` and Docker secrets; never commit secrets.
+- Provide seed/init scripts for Postgres and Keycloak realms.
+- Configure Traefik routes for the backend service with TLS (self-signed for dev).
+
+## Developer experience
+- Provide `make`/scripts for: `up`, `down`, `logs`, `psql`, and token minting.
+- Support non-interactive flags for CI to spin up ephemeral stacks.
+
+## Observability
+- Ensure OTel Collector is wired with exporters; services export traces to it.
+- Prometheus scraping configured for services (where meaningful) and Traefik/RabbitMQ.
+
+## References
+- `@architecture/docker-and-compose-standards.md`, `@architecture/gateway-traefik.md`
+

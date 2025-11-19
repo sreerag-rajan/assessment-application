@@ -1,0 +1,29 @@
+---
+description: Keycloak/OIDC usage for authentication and JWT validation
+alwaysApply: false
+---
+
+# Keycloak Integration Rule
+
+## Principles
+- Use offline JWT validation (JWKS). Do not call Keycloak per request.
+- Extract `sub` as `user_id`. Map `tenant_id` into the token via Keycloak mapper.
+- Keep tokens minimal (identity + tenant); do not encode permissions.
+
+## Middleware
+- Validate Authorization header (Bearer token). Reject missing/invalid tokens (401).
+- Cache JWKS keys with expiry; handle rotation seamlessly.
+- Populate request context with: `user_id`, `tenant_id` (if multi-tenant), `auth_scope` (if present), and correlation ids.
+
+## Security
+- Enforce token audience and issuer. Validate `exp`, `nbf`, and `iat`.
+- Do not log tokens or claims beyond stable identifiers. Redact where necessary.
+- Support clock skew tolerance within safe bounds.
+
+## Local dev
+- Provide dockerized Keycloak realm and client config for consistent tokens.
+- Include scripts to mint test tokens; never commit real secrets.
+
+## References
+- `@architecture/keycloak-integration.md`, `README.md` (Authentication and authorization)
+

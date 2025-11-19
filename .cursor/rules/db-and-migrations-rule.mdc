@@ -1,0 +1,67 @@
+---
+description: Guidance to follow whenever Postgres schema, queries, or migrations are involved
+alwaysApply: false
+---
+
+# DB and Migrations Rule
+
+Follow these principles whenever you read/write data, design schema, or author migrations.
+
+## Scope and references
+- Source of truth for storage concepts: `@architecture/database-design.md`, `@tables/*`, `README.md` (Core definitions, Versioning).
+- Multi-tenancy constraints: `docs/tenancy.md`.
+- Versioning invariants: versions are immutable snapshots; new edits create new versions.
+
+## Design principles
+- Prefer explicit, normalized schema with strong FK constraints and sensible indexes.
+- Use a dedicated Postgres schema per service. Examples:
+  - Assessment service: `asm` (e.g., `asm.assessment`, `asm.question`)
+  - Permission service: `pmsn`
+  - Future services: allocate clear, short schema names
+- Enforce integrity in the database first (FKs, unique constraints, check constraints).
+- Model versions as immutable rows; reference versions explicitly from runtime entities (attempts, events).
+- Use append-friendly tables for attempts, responses, and events to preserve auditability.
+- For tenant-aware tables, include `tenant_id` and index it. Reads/writes must be scoped by `tenant_id` when multi-tenant is enabled.
+
+## Migrations
+- Each schema change must include a forward migration and (where feasible) a safe rollback.
+- Create schemas explicitly and set search path in migrations:
+  - `CREATE SCHEMA IF NOT EXISTS asm; SET search_path TO asm, public;`
+  - Qualify objects with schema (e.g., `asm.assessment`) if search_path is not set.
+- Write migrations as idempotent where possible; guard against re-applying. Document non-idempotent steps.
+- Never drop or rewrite data without an explicit migration path and backup plan.
+- Backfill in controlled steps: schema first (nullable columns), deploy, then data backfill, then enforce constraints (non-null/unique) in a subsequent migration.
+- Add indexes in separate migrations if large, and include `CONCURRENTLY` where supported and safe.
+- Name migrations clearly with timestamp and intent (e.g., `2025_11_16_add_attempt_event_table`).
+
+## Multi-tenancy
+- If `IS_MULTI_TENANT=true`, all tenant-owned tables must have `tenant_id` with FK/constraint to tenants (or validated via middleware if tenants are external).
+- Queries must filter by `tenant_id` unless resource is explicitly global.
+- Add composite unique constraints that include `tenant_id` where applicable.
+- Cross-schema FKs are allowed but should be minimized; prefer service-local ownership of tables. If used, qualify with schema and document ownership clearly.
+
+## Transactions and consistency
+- Wrap related writes in a single transaction; publish domain events using outbox pattern within the same transaction when required.
+- Avoid long-running transactions; prefer small, focused units of work.
+- Use `SERIALIZABLE`/`REPEATABLE READ` only when you know you need it; default to `READ COMMITTED`.
+
+## Performance
+- Add indexes that reflect read paths; verify with `EXPLAIN ANALYZE`.
+- Avoid SELECT N+1 and unnecessary joins; push filtering/aggregation to the DB where reasonable.
+- Prefer server-side paging with deterministic ordering.
+
+## Safety and testing
+- Provide seed fixtures that are representative but minimal; never seed production-like secrets.
+- Write migration tests (up/down) and run them against a clean DB and a copy of realistic data.
+- Ensure migrations are backward compatible with at least one prior app version (zero-downtime deploy mindset).
+
+## Observability
+- Emit metrics around query latency and errors; log slow queries with parameters redacted.
+- Tag DB operations with trace spans; include `tenant_id`, `user_id` (if available), and entity identifiers.
+
+## Do/Don't
+- Do: Validate inputs at the boundary and let the DB enforce invariants.
+- Do: Prefer stable, surrogate keys (UUIDs) for entities exposed externally.
+- Don’t: Perform cross-tenant reads/writes.
+- Don’t: Change semantics of a published version; create a new version instead.
+

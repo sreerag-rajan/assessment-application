@@ -1,0 +1,8 @@
+# Traefik Dynamic Configuration - Routers
+# Additional router configurations can be defined here
+# Most routing is handled via Docker labels, but this file can be used for
+# more complex routing rules or when not using Docker provider
+
+# Note: This file should be empty or contain valid router configurations
+# The error "http cannot be a standalone element" occurs when http: is present without content
+

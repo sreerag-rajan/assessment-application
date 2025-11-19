@@ -1,0 +1,35 @@
+---
+description: Standard middleware stack, ordering, and responsibilities
+alwaysApply: false
+---
+
+# Middleware Rule
+
+## Ordering (top to bottom)
+1) Request ID and trace context extraction (create root span)
+2) Structured logging context initialization
+3) Body/size limits and content-type negotiation
+4) Authentication (Keycloak JWT validation)
+5) Multi-tenancy enforcement (extract/validate `tenant_id`)
+6) Authorization (PDP decision)
+7) Rate limiting/throttling (if enabled)
+8) Handler execution
+9) Error mapping to problem+json responses
+
+## Requirements
+- Propagate `traceparent`, `request_id`, `tenant_id`, and `user_id` to downstream calls.
+- Normalize errors into a consistent problem+json schema (type, title, status, detail, instance, correlation ids).
+ - Normalize errors into the standardized error envelope: `{ message, errorcode, error? }` with proper HTTP status.
+- Timeouts and cancellation must be respected across the chain.
+
+## Security
+- Reject unsupported content types; enforce JSON where applicable.
+- Apply safe defaults for CORS if exposed publicly (configured at gateway preferably).
+
+## Observability
+- Start a root span at the boundary; ensure logs include correlation fields.
+- Record request/response size (bounded), status code, route template, and latency.
+
+## References
+- `@architecture/middlewares.md`, `@architecture/context-propagation.md`, `@architecture/keycloak-integration.md`, `@architecture/permission-service.md`
+

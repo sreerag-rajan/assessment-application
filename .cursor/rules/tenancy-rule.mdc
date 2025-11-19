@@ -1,0 +1,30 @@
+---
+description: Multi-tenancy toggle, data scoping, and schema constraints
+alwaysApply: false
+---
+
+# Tenancy Rule
+
+## Toggle model
+- `IS_MULTI_TENANT=true`: tenant-aware mode. Middleware validates JWT and extracts `tenant_id`. All reads/writes are tenant-scoped (tenant-owned ∪ global).
+- `IS_MULTI_TENANT=false`: single-tenant mode. Middleware is a no-op; app behaves as single-tenant.
+
+## Data model
+- Tenant-owned tables include a `tenant_id` column, indexed and included in unique constraints as needed.
+- Global tables must not contain tenant-specific data.
+- Joins across tenant-owned tables must include `tenant_id` equality.
+
+## Access control
+- Every repository/query must require `tenant_id` in multi-tenant mode unless operating on global data.
+- Middleware must fail requests that mix tenant context incorrectly or attempt cross-tenant access.
+
+## Migrations
+- Ensure `tenant_id` columns are added with backfills and indexes where needed.
+- Add composite unique constraints that include `tenant_id` to avoid collisions.
+
+## Observability
+- Include `tenant_id` in logs, traces, metrics labels (low cardinality aggregation-friendly).
+
+## References
+- `docs/tenancy.md`, `README.md` (Multi-tenancy), `@architecture/middlewares.md`
+

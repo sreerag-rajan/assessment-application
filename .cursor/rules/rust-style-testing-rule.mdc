@@ -1,0 +1,42 @@
+---
+description: Rust code style, error handling, and testing strategy
+alwaysApply: false
+---
+
+# Rust Style and Testing Rule
+
+## Code style
+- Favor clarity over cleverness. Use descriptive names; avoid 1–2 letter identifiers.
+- Use early returns/guard clauses to reduce nesting.
+- Prefer Result-returning functions over panics; reserve `unwrap`/`expect` for tests or proven invariants.
+- Avoid catching broad errors without meaningful handling. Map errors to typed domains.
+- Keep modules cohesive; avoid monolith files. Follow project structure guidance.
+
+## Types and interfaces
+- Define explicit types for domain identifiers and states; avoid `String`/`anyhow::Error` where stronger typing helps.
+- Do not expose `any`-like types on public APIs; document function contracts.
+
+## Error handling
+- Use error enums with thiserror/eyre-like patterns; attach context.
+- Convert internal errors to the standardized error envelope `{ message, errorcode, error? }` at the boundary.
+
+## Concurrency and async
+- Propagate cancellations/timeouts via async context.
+- Avoid blocking calls on async executors; use proper pools for DB/IO.
+
+## Testing strategy
+- Unit tests for pure logic (selection, scoring, validation).
+- Integration tests for DB interactions, migrations (up/down), and HTTP handlers (end-to-end happy and sad paths).
+- Property-based tests where appropriate (e.g., scoring invariants).
+- Deterministic tests: seed RNGs where randomness is used (e.g., selection).
+- Test fixtures: minimal, realistic; reset DB between tests.
+
+## Observability in tests
+- Enable tracing/logging in CI only for failures (or behind a flag) to keep noise low.
+
+## Security and privacy
+- No secrets in code or tests. Use test env vars for tokens/DSNs.
+
+## References
+- `@architecture/project-structure.md`, `README.md` (Product principles, Architecture at a glance)
+

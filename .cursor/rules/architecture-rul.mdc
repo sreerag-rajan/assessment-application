@@ -1,0 +1,53 @@
+---
+description: High-level architectural constraints and system-wide principles
+alwaysApply: true
+---
+
+# Architecture Rule
+
+Applies to every change. Keep the system aligned with the planned architecture.
+
+## Core stack
+- Language/runtime: Rust
+- Database: Postgres
+- Messaging: RabbitMQ
+- Observability: OpenTelemetry (traces) + Prometheus (metrics) + JSON logs → Loki
+- Gateway: Traefik
+- AuthN: Keycloak (OIDC / JWKS offline validation)
+- AuthZ: External Permission Service (PDP)
+- Multi-tenancy: optional toggle via middleware and `tenant_id` scoping
+
+## Product invariants
+- “Assessment” is a collection of questions; everything else is configuration layered on top.
+- Versioned artifacts (assessments, banks, questions) are immutable once published.
+- Delivery references specific versions for auditability and determinism.
+- Attempts, responses, and events are append-oriented with clear state transitions.
+
+## Service principles
+- Stateless app server; store state in Postgres and events.
+- Deterministic variant resolution; record chosen variant keys for audit.
+- No per-request calls to Keycloak for authorization; use JWT validation + PDP for permissions.
+- Explicit boundaries between authoring/management and runtime attempt flows.
+
+## Multi-tenancy
+- If enabled, all reads/writes are tenant-scoped (tenant-owned ∪ global).
+- Middleware extracts and validates `tenant_id`; DB schema includes and indexes it where required.
+
+## Observability
+- Structured JSON logs, end-to-end tracing, and RED/USE metrics are mandatory.
+- Propagate `traceparent`, `request_id`, `tenant_id`, and `user_id` across boundaries.
+
+## Errors and reliability
+- Use typed errors mapped to the standardized envelopes:
+  - Success (2xx): `{ data, metadata?, message }`
+  - Error (4xx/5xx): `{ message, errorcode, error? }`
+  Include correlation ids.
+- Idempotent endpoints for critical flows (start attempt, submit response).
+- Messaging with DLQs and idempotent handlers; no reliance on global ordering.
+
+## Security and privacy
+- Data minimization by default. No secrets or PII in logs/events.
+- Validate at boundaries; enforce invariants in DB.
+
+## References
+- See `@architecture/*`, `@concepts/*`, `@tables/*`, and `README.md` for detailed guidance.

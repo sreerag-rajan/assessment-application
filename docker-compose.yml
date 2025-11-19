@@ -1,0 +1,209 @@
+version: "3.9"
+
+services:
+  permission:
+    build:
+      context: .
+      dockerfile: ./services/permission/Dockerfile
+    container_name: permission
+    restart: unless-stopped
+    environment:
+      - SERVICE_NAME=permission
+      - SERVICE_PORT=${PERMISSION_PORT:-8082}
+      - ENVIRONMENT=${ENVIRONMENT:-dev}
+      - RUST_LOG=${RUST_LOG:-info}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.permission.rule=PathPrefix(`/api/v1/permission`)"
+      - "traefik.http.routers.permission.entrypoints=web"
+      - "traefik.http.routers.permission.middlewares=permission-stripprefix@file"
+      - "traefik.http.services.permission.loadbalancer.server.port=${PERMISSION_PORT:-8082}"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:${PERMISSION_PORT:-8082}/health || exit 1"]
+      interval: 10s
+      timeout: 2s
+      start_period: 10s
+      retries: 3
+    networks:
+      - app_net
+
+  assessment:
+    build:
+      context: .
+      dockerfile: ./services/assessment/Dockerfile
+    container_name: assessment
+    restart: unless-stopped
+    environment:
+      - SERVICE_NAME=assessment
+      - SERVICE_PORT=${ASSESSMENT_PORT:-8081}
+      - ENVIRONMENT=${ENVIRONMENT:-dev}
+      - RUST_LOG=${RUST_LOG:-info}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.assessment.rule=PathPrefix(`/api/v1/assessment`)"
+      - "traefik.http.routers.assessment.entrypoints=web"
+      - "traefik.http.routers.assessment.middlewares=assessment-stripprefix@file"
+      - "traefik.http.services.assessment.loadbalancer.server.port=${ASSESSMENT_PORT:-8081}"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:${ASSESSMENT_PORT:-8081}/health || exit 1"]
+      interval: 10s
+      timeout: 2s
+      start_period: 10s
+      retries: 3
+    networks:
+      - app_net
+
+  auth:
+    build:
+      context: ./services/auth
+    container_name: auth
+    restart: unless-stopped
+    environment:
+      - SERVICE_PORT=${AUTH_PORT:-8083}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.auth-service.rule=PathPrefix(`/api/v1/auth`)"
+      - "traefik.http.routers.auth-service.entrypoints=web"
+      - "traefik.http.services.auth-service.loadbalancer.server.port=${AUTH_PORT:-8083}"
+    healthcheck:
+      test: ["CMD-SHELL", "echo healthy"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    networks:
+      - app_net
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: prometheus
+    restart: unless-stopped
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - app_net
+
+  grafana:
+    image: grafana/grafana:10.4.3
+    container_name: grafana
+    restart: unless-stopped
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GF_SECURITY_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:-admin}
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+    networks:
+      - app_net
+
+  loki:
+    image: grafana/loki:2.9.4
+    container_name: loki
+    restart: unless-stopped
+    command: -config.file=/etc/loki/config.yml
+    volumes:
+      - ./infra/loki/config.yml:/etc/loki/config.yml:ro
+      - loki-data:/loki
+    ports:
+      - "3100:3100"
+    networks:
+      - app_net
+
+  promtail:
+    image: grafana/promtail:2.9.4
+    container_name: promtail
+    restart: unless-stopped
+    command: -config.file=/etc/promtail/config.yml
+    volumes:
+      - ./infra/promtail/config.yml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    depends_on:
+      - loki
+    networks:
+      - app_net
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq
+    restart: unless-stopped
+    environment:
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_DEFAULT_USER:-guest}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS:-guest}
+      - RABBITMQ_DEFAULT_VHOST=${RABBITMQ_DEFAULT_VHOST:-/}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks:
+      - app_net
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    container_name: keycloak
+    restart: unless-stopped
+    environment:
+      - KEYCLOAK_ADMIN=${KEYCLOAK_ADMIN:-admin}
+      - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-admin}
+    command:
+      - start-dev
+      - --import-realm
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.auth.rule=PathPrefix(`/auth`)"
+      - "traefik.http.routers.auth.entrypoints=web"
+      - "traefik.http.services.auth.loadbalancer.server.port=8080"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./infra/keycloak/realm-export.json:/opt/keycloak/data/import/dev-realm.json:ro
+    networks:
+      - app_net
+
+  gateway:
+    image: traefik:v3.0
+    container_name: gateway
+    restart: unless-stopped
+    command:
+      - "--configfile=/etc/traefik/traefik.yml"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.file.directory=/etc/traefik/dynamic"
+      - "--providers.file.watch=true"
+    ports:
+      - "80:80"      # HTTP entrypoint
+      - "8080:8080"  # Dashboard and metrics (dev only)
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./gateway/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./gateway/traefik/dynamic:/etc/traefik/dynamic:ro
+    depends_on:
+      - assessment
+      - permission
+      - auth
+      - keycloak
+    networks:
+      - app_net
+    labels:
+      # Expose Traefik's own metrics endpoint for Prometheus scraping
+      - "traefik.enable=false"  # Don't route Traefik through itself
+
+networks:
+  app_net:
+    name: ${APP_NETWORK:-assessment_app_net}
+
+volumes:
+  grafana-data:
+  prometheus-data:
+  loki-data:
+  rabbitmq-data:
+  keycloak-data:
+
+

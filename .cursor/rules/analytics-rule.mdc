@@ -1,0 +1,25 @@
+---
+description: Analytics signals, event taxonomy, and privacy constraints
+alwaysApply: false
+---
+
+# Analytics Rule
+
+## Principles
+- Product analytics must be derived from existing domain events when possible; avoid parallel tracking that diverges.
+- Respect privacy by default; avoid PII and implement data minimization and retention policies.
+
+## Event taxonomy
+- Define a concise, stable vocabulary (e.g., `Attempt Started`, `Question Viewed`, `Response Recorded`, `Attempt Submitted`).
+- Prefer using domain event streams with lightweight projection for analytics rather than bespoke tracking.
+
+## Privacy and consent
+- No raw PII in analytics; use stable identifiers and coarse-grained metadata.
+- Support opt-in/out flags where applicable; honor regulatory requirements.
+
+## Observability
+- Validate analytics pipeline health with metrics (event throughput, projection lag, error rates).
+
+## References
+- `@architecture/analytics.md`, `@architecture/events-and-messaging.md`
+

@@ -1,0 +1,46 @@
+---
+description: Schema design standards and integrity constraints for Postgres
+alwaysApply: false
+---
+
+# Database Design Rule
+
+## Keys and identities
+- Use UUIDv4 for public entity identifiers (stable, hard to guess).
+- Primary keys: prefer surrogate keys (UUID). Natural keys may be enforced with unique constraints.
+
+## Referential integrity
+- Define explicit FKs with ON DELETE/UPDATE behaviors that reflect domain rules.
+- No orphan rows; validate cascades vs restrict semantics consciously.
+
+## Versioning
+- Published versions (assessment/question/question bank) are immutable. Reference version ids from runtime entities.
+- Revisions create new rows; do not mutate published rows.
+
+## Indexing
+- Index FK columns and frequent filter conditions. Include `tenant_id` in composite indexes where applicable.
+- Validate index selectivity and avoid over-indexing; measure with `EXPLAIN ANALYZE`.
+
+## Namespacing (schemas)
+- Allocate a dedicated Postgres schema per service to avoid table name collisions and clarify ownership.
+- Examples: `asm` for Assessment, `pmsn` for Permission. Name future service schemas with short, descriptive identifiers.
+- Migrations should `CREATE SCHEMA IF NOT EXISTS <schema>` and either set `search_path` or fully qualify tables.
+
+## Constraints
+- Use CHECK constraints for domain invariants (e.g., non-negative marks, valid states).
+- Enforce uniqueness at the DB (including compound uniqueness with `tenant_id`).
+
+## Auditability
+- Append-friendly logs for attempts/responses/events with timestamps.
+- Record variant resolution keys used for delivery at attempt start.
+
+## Data types
+- Prefer appropriate Postgres types (e.g., `timestamptz`, `jsonb` for structured metadata, enums for stable small sets).
+- Store currency/marks as integers where exactness matters; avoid float for precise aggregates.
+
+## Privacy and PII
+- Minimize PII; separate sensitive data where feasible. Never expose PII via events/logs.
+
+## References
+- `@architecture/database-design.md`, `@tables/*`, `README.md` (Core definitions, Versioning)
+

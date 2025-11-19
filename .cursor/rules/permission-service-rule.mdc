@@ -1,0 +1,28 @@
+---
+description: External Permission Service (PDP) usage for authorization decisions
+alwaysApply: false
+---
+
+# Permission Service (PDP) Rule
+
+## Principles
+- Authorization is separate from authentication. Validate JWT first, then ask PDP for permission.
+- PDP evaluates user’s ability to perform an action on a resource given context (tenant, ownership, state).
+- Do not hardcode authorization logic in handlers; centralize via PDP.
+
+## Middleware and request flow
+- After JWT validation and tenant extraction, call PDP with: `user_id`, `tenant_id`, `action`, `resource_type`, `resource_id?`, and context.
+- On PDP allow → continue; deny → return 403 with error code; PDP error/timeouts → return 503 (or configurable fail-secure policy).
+- Cache short-lived allow decisions only if safe and revocation-tolerant; always include `tenant_id` in cache key.
+
+## Reliability
+- Set strict timeouts and circuit breakers for PDP calls.
+- Emit metrics for PDP latency, allow/deny rates, and failures.
+- Include correlation ids in PDP requests; propagate trace headers.
+
+## Auditing
+- Log authorization decisions at INFO with `action`, `resource`, `result`, `tenant_id`, `user_id`, and `request_id` (no sensitive data).
+
+## References
+- `@architecture/permission-service.md`, `README.md` (Authentication and authorization)
+

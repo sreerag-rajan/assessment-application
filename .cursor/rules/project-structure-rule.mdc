@@ -1,0 +1,50 @@
+---
+description: Four-layer structure per service and layer responsibilities
+alwaysApply: false
+---
+
+# Project Structure and Layering Rule
+
+Authoritative source for the four-layer architecture and what each layer may do. Mirrors `@architecture/project-structure.md`.
+
+## Layers (top → bottom)
+1) Controller
+- Responsibility: transport glue (HTTP/gRPC). Map requests → inputs and outputs → responses.
+- Contains: routes, extractors, response mappers. Basic validation only.
+- Prohibited: business logic, DB access, inter-service clients.
+
+2) Application Service
+- Responsibility: client-facing orchestration for use cases. Shapes data for endpoints.
+- Allowed: compose domain Services; call inter-service clients under `utils/clients`.
+- Prohibited: direct DB access; repository imports.
+
+3) Service (domain services)
+- Responsibility: cohesive domain logic per bounded concern.
+- Allowed: call Repositories in this service; call sibling Services in-process.
+- Prohibited: inter-service network calls; transport concerns.
+
+4) Repository
+- Responsibility: the only layer that reads/writes the database.
+- Provides: CRUD, queries, pagination per table/aggregate; tenancy-aware filters where applicable.
+- Prohibited: business orchestration; cross-service calls.
+
+## Allowed dependencies (directional)
+- Controller → Application Service → Service → Repository
+- Application Service → `utils/clients/*` (for inter-service calls)
+- Controllers may depend on middlewares; middlewares never touch repositories directly.
+
+## Routing
+- `routes/external.rs`: public API (gateway-exposed). Guarded by: trace, tenant (if enabled), JWT, PDP (as needed).
+- `routes/internal.rs`: reserved for service-to-service APIs if introduced later.
+
+## Enforcement checks (guidance)
+- Controllers must not import repository modules or SQL.
+- Only Application Service may import `utils/clients`.
+- Services must not depend on HTTP types; stick to domain types and DTOs.
+- Repositories expose traits; concrete DB implementations bound via DI at startup.
+
+## References
+- `@architecture/project-structure.md` (Four-layer architecture)
+- `@architecture/middlewares.md` (standard stack)
+- `@architecture/context-propagation.md` (request/app context)
+*** End Patch*** */

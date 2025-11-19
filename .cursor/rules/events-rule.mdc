@@ -1,0 +1,63 @@
+---
+description: Guidance for domain events, messaging, and integration patterns
+alwaysApply: false
+---
+
+# Events and Messaging Rule
+
+Apply these rules when designing, publishing, or consuming events, and when configuring messaging infrastructure.
+
+## Scope and references
+- Architecture: `@architecture/events-and-messaging.md`, `@architecture/context-propagation.md`
+- Observability: `@architecture/logging-telemetry.md`
+- Persistence: `@tables/attempt_event.md` and related append-only logs
+
+## Design principles
+- Events are facts. They are immutable, append-only records of something that happened.
+- Event payloads must be self-describing and minimally sufficient for consumers; avoid requiring cross-service fetches for critical fields.
+- Prefer explicit, stable schemas with version fields; do not break existing consumers.
+
+## Event structure (minimum fields)
+- `event_id` (UUID), `event_type` (stable string), `occurred_at` (UTC)
+- Correlation: `trace_id`, `span_id`, `request_id`
+- Multi-tenancy: `tenant_id` (when applicable)
+- Actor/resource: `user_id` (if available), domain identifiers (e.g., `attempt_id`, `assessment_version_id`)
+- `schema_version` (integer or semver) for payload versioning
+
+## Naming and routing
+- Use domain-oriented names: `attempt.started`, `attempt.response_recorded`, `attempt.submitted`, `attempt.scored`.
+- Separate exchanges/topics by bounded context. Prefer topic-style routing keys with dots.
+- Dead-letter queues (DLQ) must be configured for all consumers; retries should be bounded with backoff.
+
+## Ordering and idempotency
+- Do not rely on global ordering; design handlers to be order-tolerant within a partition key (e.g., `attempt_id`).
+- Producer must include idempotency keys. Consumers must de-duplicate by `(tenant_id?, idempotency_key)` or `event_id`.
+
+## Outbox pattern
+- For events that reflect DB state changes, write to an outbox table within the same transaction as the state change.
+- A relay publishes from the outbox to the broker with at-least-once delivery; handlers must be idempotent.
+
+## Error handling
+- Nack on transient errors (retriable); ack and send to DLQ on permanent errors.
+- Include structured error details in logs and attach them to the active span.
+- Do not swallow exceptions; surface metrics for failures, retries, and DLQs.
+
+## Observability
+- Every published and consumed event must create/continue a trace span and propagate `traceparent`.
+- Log event metadata (type, ids, tenant, sizes) with parameters redacted as needed.
+- Emit metrics: publish latencies, consumer lag, handler success/failure counts, DLQ depth.
+
+## Backwards compatibility
+- Only add optional fields; never remove or change semantics of existing fields without a new `schema_version`.
+- Consumers must tolerate unknown fields.
+- For major changes, publish new event types or increment `schema_version` and dual-publish during migration.
+
+## Security and privacy
+- No secrets or raw PII in event payloads. Use stable identifiers and redact sensitive data.
+- Apply data minimization; include only what consumers need.
+
+## Do/Don't
+- Do: Use explicit content types (e.g., `application/json`), validate before publishing.
+- Do: Include correlation and tenant metadata consistently.
+- Don’t: Couple event handlers to synchronous request lifecycles.
+- Don’t: Depend on broker ordering for correctness.

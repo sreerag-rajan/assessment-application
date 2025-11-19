@@ -1,0 +1,63 @@
+---
+description: API response conventions, pagination metadata, and error mapping
+alwaysApply: false
+---
+
+# API Guidelines Rule
+
+Standardize success and error responses across services.
+
+## Success response (HTTP 2xx)
+All 2xx responses must follow:
+
+```
+{
+  "data": {},          // primary payload (object, array, or primitive)
+  "metadata": {},      // pagination, filters, sort, cursors, totals, etc.
+  "message": "string"  // human-readable standard message
+}
+```
+
+Notes:
+- `data` is required; use `null` for no-content payloads where 204 is not used.
+- `metadata` is optional; when present, recommended pagination fields:
+  - `page`, `per_page`, `total`, `total_pages` for page-based
+  - or `next_cursor`, `prev_cursor` for cursor-based
+  - `filters` (echoed), `sort` (active), `count` (page size), `returned` (items in this page)
+- `message` is a short, consistent description (e.g., "OK", "Created", "Updated", "Deleted").
+
+## Error response (HTTP 4xx/5xx)
+All non-2xx responses must follow:
+
+```
+{
+  "message": "string",     // human-readable summary
+  "errorcode": "STRING",   // internal stable code (e.g., INVALID_USER, NOT_FOUND, PERMISSION_DENIED)
+  "error": {}              // optional detail (object/string), safe for clients
+}
+```
+
+Notes:
+- `errorcode` is not the HTTP status; it is a stable internal code for programmatic handling.
+- Do not include secrets or PII in `error`. Attach only safe details.
+- Log full error context server-side; return minimal public information here.
+
+## Conventions
+- Use appropriate HTTP status codes; do not encode status in `errorcode`.
+- For list endpoints, wrap arrays within `data` and include pagination in `metadata`.
+- For create/update/delete, return the resulting resource (or identifier) in `data` with a suitable `message`.
+- For 204 No Content, prefer an empty body. If a body is used, follow the success envelope with `data: null`.
+
+## Middleware and mapping
+- Controllers and middleware must map all successes and errors to these envelopes.
+- Typed errors should be converted to `{ message, errorcode, error? }`, preserving HTTP status.
+- Validation errors may use `error` as an object with field-level issues.
+
+## Documentation
+- Document endpoints with the standardized envelopes in OpenAPI or equivalent.
+- Include `metadata` fields for list endpoints and describe `errorcode` values.
+
+## References
+- `README.md` (API conventions)
+- `docs/api-guidelines.md`
+

@@ -1,0 +1,27 @@
+---
+description: Traefik gateway routing, TLS, and middleware guidance
+alwaysApply: false
+---
+
+# Gateway (Traefik) Rule
+
+## Routing
+- Define routers with clear entrypoints (websecure) and host rules.
+- Use middleware for compression, security headers, and rate limiting where appropriate.
+- Route to backend service with health checks and timeouts configured.
+
+## TLS
+- Enable TLS by default (self-signed in dev). Terminate at Traefik.
+- Use secure defaults (modern ciphers) and redirect HTTP→HTTPS.
+
+## Observability
+- Enable Traefik dashboard in dev only; protect it in non-dev environments.
+- Expose Prometheus metrics; include request counts, errors, and latencies.
+
+## Security
+- Avoid wildcards in production. Keep router rules least-privileged.
+- Sanitize and limit forwarded headers to the backend.
+
+## References
+- `@architecture/gateway-traefik.md`, `README.md` (Architecture at a glance)
+
