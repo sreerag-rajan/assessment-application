@@ -55,20 +55,32 @@ services:
 
   auth:
     build:
-      context: ./services/auth
+      context: .
+      dockerfile: ./services/auth/Dockerfile
     container_name: auth
     restart: unless-stopped
     environment:
+      - SERVICE_NAME=auth
       - SERVICE_PORT=${AUTH_PORT:-8083}
+      - ENVIRONMENT=${ENVIRONMENT:-dev}
+      - RUST_LOG=${RUST_LOG:-info}
+      - DB_URL=${DB_URL}
+      - JWT_SECRET=${JWT_SECRET:-your-secret-key-change-in-production-min-32-chars}
+      - JWT_ISSUER=${JWT_ISSUER:-http://localhost:8083}
+      - JWT_AUDIENCE=${JWT_AUDIENCE:-backend-api}
+      - JWT_ACCESS_TOKEN_EXPIRY_SECONDS=${JWT_ACCESS_TOKEN_EXPIRY_SECONDS:-900}
+      - JWT_REFRESH_TOKEN_EXPIRY_SECONDS=${JWT_REFRESH_TOKEN_EXPIRY_SECONDS:-604800}
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.auth-service.rule=PathPrefix(`/api/v1/auth`)"
       - "traefik.http.routers.auth-service.entrypoints=web"
+      - "traefik.http.routers.auth-service.middlewares=auth-stripprefix@file"
       - "traefik.http.services.auth-service.loadbalancer.server.port=${AUTH_PORT:-8083}"
     healthcheck:
-      test: ["CMD-SHELL", "echo healthy"]
+      test: ["CMD-SHELL", "curl -f http://localhost:${AUTH_PORT:-8083}/health || exit 1"]
       interval: 10s
-      timeout: 3s
+      timeout: 2s
+      start_period: 10s
       retries: 3
     networks:
       - app_net
@@ -146,26 +158,6 @@ services:
     networks:
       - app_net
 
-  keycloak:
-    image: quay.io/keycloak/keycloak:24.0
-    container_name: keycloak
-    restart: unless-stopped
-    environment:
-      - KEYCLOAK_ADMIN=${KEYCLOAK_ADMIN:-admin}
-      - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-admin}
-    command:
-      - start-dev
-      - --import-realm
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.auth.rule=PathPrefix(`/auth`)"
-      - "traefik.http.routers.auth.entrypoints=web"
-      - "traefik.http.services.auth.loadbalancer.server.port=8080"
-    volumes:
-      - keycloak-data:/opt/keycloak/data
-      - ./infra/keycloak/realm-export.json:/opt/keycloak/data/import/dev-realm.json:ro
-    networks:
-      - app_net
 
   gateway:
     image: traefik:v3.0
@@ -188,7 +180,6 @@ services:
       - assessment
       - permission
       - auth
-      - keycloak
     networks:
       - app_net
     labels:
@@ -204,6 +195,4 @@ volumes:
   prometheus-data:
   loki-data:
   rabbitmq-data:
-  keycloak-data:
-
 

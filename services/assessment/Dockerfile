@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-ARG RUST_VERSION=1.82
+ARG RUST_VERSION=1.83
 ARG APP_NAME=assessment
 
 FROM rust:${RUST_VERSION}-alpine AS chef
@@ -12,6 +12,7 @@ FROM chef AS planner
 COPY Cargo.toml Cargo.toml
 COPY services/permission/Cargo.toml services/permission/Cargo.toml
 COPY services/assessment/Cargo.toml services/assessment/Cargo.toml
+COPY services/auth/Cargo.toml services/auth/Cargo.toml
 COPY crates crates
 RUN cargo chef prepare --recipe-path recipe.json
 
@@ -22,6 +23,7 @@ RUN cargo chef cook --release --recipe-path recipe.json
 COPY Cargo.toml Cargo.toml
 COPY services/permission/Cargo.toml services/permission/Cargo.toml
 COPY services/assessment/Cargo.toml services/assessment/Cargo.toml
+COPY services/auth/Cargo.toml services/auth/Cargo.toml
 COPY crates crates
 COPY services/assessment services/assessment
 # Debug: print source being compiled inside the image to confirm build context

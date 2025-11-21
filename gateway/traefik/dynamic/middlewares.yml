@@ -37,3 +37,9 @@ http:
         prefixes:
           - "/api/v1/assessment"
 
+    # Strip prefix middleware for auth service
+    auth-stripprefix:
+      stripPrefix:
+        prefixes:
+          - "/api/v1/auth"
+

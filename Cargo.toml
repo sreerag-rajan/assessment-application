@@ -2,9 +2,11 @@
 members = [
   "services/permission",
   "services/assessment",
+  "services/auth",
   "crates/logging",
   "crates/api-envelope",
   "crates/events",
+  "crates/jwt-validation",
 ]
 resolver = "2"
 
